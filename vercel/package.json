@@ -1,0 +1,23 @@
+{
+  "name": "pubnet-vercel",
+  "version": "0.1.0",
+  "description": "PubNet withPubnet(): verification and labelled sponsored evidence for sites on Vercel. Fails open.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/airopshq/pubnet-worker.git",
+    "directory": "vercel"
+  },
+  "private": true,
+  "packageManager": "pnpm@10.33.4",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check:all": "pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}
