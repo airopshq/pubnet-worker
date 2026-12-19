@@ -44,9 +44,11 @@ function safe<T>(f: () => T): T | undefined {
 }
 
 const chrome = findChrome();
-if (!chrome) console.warn("Skipping the hydration browser tests: no Chrome found. Set PUBNET_CHROME or run `npx playwright install chromium`.");
+if (chrome) console.info(`Hydration browser tests use Chrome at ${chrome}`);
+else console.warn("Skipping the hydration browser tests: no Chrome found. Set PUBNET_CHROME or run `npx playwright install chromium`.");
 
-describe.skipIf(!chrome)("units survive React hydration", () => {
+// The first page a cold browser loads can take several seconds on a CI runner, beyond vitest's 5s default.
+describe.skipIf(!chrome)("units survive React hydration", { timeout: 30_000 }, () => {
   let server: Server;
   let origin = "";
   let browser: Browser;
@@ -154,7 +156,11 @@ describe.skipIf(!chrome)("units survive React hydration", () => {
       route.fulfill({ response: res, body: (await res.text()).replace(/<script data-pubnet-place>[\s\S]*?<\/script>/, "") });
     });
     await page.goto(`${origin}/plain`, { waitUntil: "load" });
-    await page.waitForTimeout(700);
+    await page.waitForFunction(() => {
+      const article = document.querySelector("article.post");
+      const hydrated = !!article && Object.keys(article).some((k) => k.startsWith("__reactFiber$"));
+      return hydrated && !document.querySelector("[data-pubnet-unit]");
+    });
     expect(await page.locator("[data-pubnet-unit]").count()).toBe(0);
     await context.close();
   });
