@@ -37,7 +37,7 @@
         "description": "From PubNet Setup: your install ID (ins_…)."
       },
       "PUBNET_CONFIG_PUBLIC_KEY": {
-        "description": "From PubNet Setup: PubNet's Ed25519 public key. Leave empty for analytics only."
+        "description": "From PubNet Setup: PubNet's Ed25519 public key. Not secret. Without it the Worker is analytics-only."
       }
     }
   }
