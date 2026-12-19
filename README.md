@@ -36,14 +36,14 @@ Every evidence unit shows a **Sponsored** label, collapsed or open. PubNet rende
 
 ## Configuration
 
-Get every value from **Setup** in PubNet.
+Get every value from **Setup** in PubNet. The Deploy to Cloudflare setup page asks for all four, from `.dev.vars.example`, and stores them as Worker secrets, so later deploys from your repository keep them.
 
-| Name | Type | Value |
+| Name | Sensitive | Value |
 | --- | --- | --- |
-| `PUBNET_INGEST_URL` | Variable | `https://<PubNet host>/api/ingest` |
-| `PUBNET_INGEST_TOKEN` | **Secret** | Your connection token. Setup shows it once. Never put it in `wrangler.toml` or commit it. |
-| `PUBNET_INSTALL_ID` | Variable | Your install ID, `ins_…` |
-| `PUBNET_CONFIG_PUBLIC_KEY` | Variable | PubNet's Ed25519 public key (base64 SPKI). Leave empty for analytics only. |
+| `PUBNET_INGEST_URL` | No | `https://<PubNet host>/api/ingest` |
+| `PUBNET_INGEST_TOKEN` | **Yes** | Your connection token. Setup shows it once. Never put it in `wrangler.toml` or commit it. |
+| `PUBNET_INSTALL_ID` | No | Your install ID, `ins_…` |
+| `PUBNET_CONFIG_PUBLIC_KEY` | No | PubNet's Ed25519 public key (base64 SPKI). Without it the Worker is analytics-only and never changes a page. |
 
 ## Deploy
 
@@ -59,7 +59,8 @@ Get every value from **Setup** in PubNet.
 git clone https://github.com/airopshq/pubnet-worker.git
 cd pubnet-worker
 pnpm install
-# Set PUBNET_INGEST_URL, PUBNET_INSTALL_ID and PUBNET_CONFIG_PUBLIC_KEY in wrangler.toml, and add routes.
+# Uncomment [vars] in wrangler.toml and set PUBNET_INGEST_URL, PUBNET_INSTALL_ID and
+# PUBNET_CONFIG_PUBLIC_KEY (or store each with `npx wrangler@4 secret put`), then add routes.
 npx wrangler@4 secret put PUBNET_INGEST_TOKEN
 pnpm run deploy
 ```
@@ -171,7 +172,7 @@ npx wrangler@4 dev --local-upstream example.com \
   --var PUBNET_INGEST_URL:http://localhost:3000/api/ingest --var PUBNET_INSTALL_ID:ins_xxx
 ```
 
-For local runs, copy `.dev.vars.example` to `.dev.vars` (git-ignored) and set the token there.
+For local runs, copy `.dev.vars.example` to `.dev.vars` (git-ignored) and set the token there; the `--var` flags above set the rest.
 
 Records use the AirOps Cloudflare Worker feed shape (`request_start_time`, `request_end_time`, `status_code`, `response_bytes`, `method`, `url`, `user_agent`, `referer`) plus `kind`, `verified_bot` and `accept_markdown`.
 
