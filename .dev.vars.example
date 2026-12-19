@@ -1,0 +1,2 @@
+# Connection token from PubNet Setup, shown once. Deployed as a Worker secret.
+PUBNET_INGEST_TOKEN=

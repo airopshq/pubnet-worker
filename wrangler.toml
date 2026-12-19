@@ -1,0 +1,23 @@
+# PubNet Worker. Deploy it in your own Cloudflare account, then add one route per hostname
+# you registered in PubNet Setup. Every value comes from PubNet Setup.
+# With a value missing, the Worker passes every request straight to your origin.
+name = "pubnet-worker"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[vars]
+# https://<PubNet host>/api/ingest
+PUBNET_INGEST_URL = ""
+# ins_…
+PUBNET_INSTALL_ID = ""
+# Leave empty for analytics only: the Worker then never changes a page.
+PUBNET_CONFIG_PUBLIC_KEY = ""
+
+# Secret, never in this file:  npx wrangler@4 secret put PUBNET_INGEST_TOKEN
+
+# One route per hostname, on the zone that holds it:
+# routes = [
+#   { pattern = "news.example.com/*", zone_name = "example.com" },
+# ]

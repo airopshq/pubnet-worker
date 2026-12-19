@@ -1,0 +1,44 @@
+{
+  "name": "pubnet-worker",
+  "version": "0.1.0",
+  "description": "PubNet Worker: agent analytics and labelled sponsored evidence for publishers on Cloudflare. Fails open.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/airopshq/pubnet-worker.git"
+  },
+  "private": true,
+  "packageManager": "pnpm@10.33.4",
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/browser",
+    "test": "vitest run --dir test",
+    "check:all": "pnpm typecheck && pnpm test",
+    "deploy": "npx wrangler@4 deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "24.10.1",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.57.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  },
+  "cloudflare": {
+    "bindings": {
+      "PUBNET_INGEST_URL": {
+        "description": "From PubNet Setup: https://<PubNet host>/api/ingest"
+      },
+      "PUBNET_INGEST_TOKEN": {
+        "description": "Secret. The connection token from PubNet Setup, shown once."
+      },
+      "PUBNET_INSTALL_ID": {
+        "description": "From PubNet Setup: your install ID (ins_…)."
+      },
+      "PUBNET_CONFIG_PUBLIC_KEY": {
+        "description": "From PubNet Setup: PubNet's Ed25519 public key. Leave empty for analytics only."
+      }
+    }
+  }
+}
