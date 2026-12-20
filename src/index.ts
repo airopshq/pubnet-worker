@@ -1,5 +1,5 @@
 import { getConfig, ruleFor } from "./config";
-import { VERIFY_PATH, buildEvidenceRecord, buildRecord, send, type EdgeRecord, type Env } from "./record";
+import { VERIFY_PATH, buildEvidenceRecord, buildRecord, isSandbox, send, type EdgeRecord, type Env } from "./record";
 import { applyRule } from "./transform";
 
 /** The entry module may only export handlers; helpers live in other modules. */
@@ -33,7 +33,7 @@ export default {
         } else {
           served = original;
         }
-        records.push(buildEvidenceRecord(request, rule, result.ok ? "inserted" : result.reason, startedAt, Date.now()));
+        if (!isSandbox(request)) records.push(buildEvidenceRecord(request, rule, result.ok ? "inserted" : result.reason, startedAt, Date.now()));
       } catch {
         served = original;
       }

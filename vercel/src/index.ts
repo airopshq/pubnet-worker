@@ -114,6 +114,8 @@ function mergedHeaders(page: Response, result: Result): Headers {
 
 function report(env: PubnetEnv, request: Request, rule: EdgeRule, outcome: string, start: number, fetchImpl: typeof fetch): Promise<unknown> {
   const ua = request.headers.get("user-agent") ?? "";
+  // PubNet's placement sandbox loads pages as a reader would; its runs aren't reads.
+  if (ua.includes("PubNetSandbox/")) return Promise.resolve();
   const u = new URL(request.url);
   const record = {
     request_start_time: start,

@@ -82,6 +82,15 @@ describe("withPubnet", () => {
     expect(f.reports).toEqual([expect.objectContaining({ kind: "evidence", rule_id: "rule_1", unit_id: "ev_1", outcome: "inserted", user_agent: GPTBOT, url: "https://news.example.com/guide/" })]);
   });
 
+  it("inserts for the PubNet sandbox without reporting it as a read", async () => {
+    const f = await fake();
+    const c = ctx();
+    const res = (await withPubnet(undefined, { env: ENV, fetch: f.fetch })(req("/guide/", { headers: { "user-agent": `${GPTBOT} PubNetSandbox/1.0` } }), c)) as Response;
+    await Promise.all(c.pending);
+    expect(await res.text()).toContain(UNIT);
+    expect(f.reports).toEqual([]);
+  });
+
   it("leaves unruled URLs, non-GETs, redirects, rewrites and its own fetch to the site", async () => {
     const f = await fake();
     const mw = withPubnet((r: Request) => (new URL(r.url).pathname === "/old" ? Response.redirect("https://news.example.com/guide/", 308) : next()), { env: ENV, fetch: f.fetch });
