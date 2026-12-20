@@ -32,6 +32,11 @@ export interface EdgeRecord {
 }
 
 export const VERIFY_PATH = "/.well-known/pubnet-verify.txt";
+
+/** PubNet's placement sandbox loads pages as a reader would; its runs are neither reads nor page views. */
+export function isSandbox(request: Request): boolean {
+  return (request.headers.get("user-agent") ?? "").includes("PubNetSandbox/");
+}
 const INGEST_TIMEOUT_MS = 3000;
 
 
@@ -40,6 +45,7 @@ const INGEST_TIMEOUT_MS = 3000;
  * agent, IP or cookies; PubNet keeps per-path daily counts and AI-answer referrals.
  */
 export function buildRecord(request: Request, response: Response, start: number, end: number): EdgeRecord | null {
+  if (isSandbox(request)) return null;
   const ua = request.headers.get("user-agent") ?? "";
   const isAgent = classifyPlatform(ua) !== "human";
   const base = {

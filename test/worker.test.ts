@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { VERIFY_PATH, buildRecord, type Env } from "../src/record";
+import { VERIFY_PATH, buildRecord, isSandbox, type Env } from "../src/record";
 import { classifyCrawlType, classifyPlatform } from "../src/classify";
 
 const GPTBOT = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)";
@@ -124,6 +124,14 @@ describe("records", () => {
     expect(buildRecord(new Request("https://news.example.com/a.css", { headers: { "user-agent": CHROME } }), css, 1, 2)).toBeNull();
     const notFound = new Response("nope", { status: 404, headers: { "content-type": "text/html" } });
     expect(buildRecord(new Request("https://news.example.com/x", { headers: { "user-agent": CHROME } }), notFound, 1, 2)).toBeNull();
+  });
+
+  it("skips PubNet sandbox runs, readers and agents alike", () => {
+    for (const ua of [`${CHROME} PubNetSandbox/1.0`, `${GPTBOT} PubNetSandbox/1.0`]) {
+      const req = new Request("https://news.example.com/best-tools", { headers: { "user-agent": ua } });
+      expect(isSandbox(req)).toBe(true);
+      expect(buildRecord(req, htmlOrigin(), 1, 2)).toBeNull();
+    }
   });
 
   it("keeps agent 404s and markdown requests", () => {
