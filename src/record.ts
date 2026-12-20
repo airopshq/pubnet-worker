@@ -1,6 +1,8 @@
 import { classifyPlatform } from "./classify";
 
 export interface Env {
+  /** Secret: the one value from PubNet Setup that carries all of the settings below (see connection.ts). */
+  PUBNET_CONNECTION?: string;
   /** e.g. https://pubnet.example/api/ingest */
   PUBNET_INGEST_URL?: string;
   /** Secret: the pnsite_ token from PubNet Setup. */

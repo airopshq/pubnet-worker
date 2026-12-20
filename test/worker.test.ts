@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { VERIFY_PATH, buildRecord, isSandbox, type Env } from "../src/record";
 import { classifyCrawlType, classifyPlatform } from "../src/classify";
+import { connectionVars } from "../src/connection";
+
+const connection = (data: Record<string, unknown>) => `pubnet1_${btoa(JSON.stringify(data)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
 
 const GPTBOT = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)";
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -96,6 +99,50 @@ describe("worker", () => {
     const { ctx: c } = ctx();
     await worker.fetch(new Request("https://news.example.com/"), ENV, c);
     expect(c.passThroughOnException).toHaveBeenCalled();
+  });
+});
+
+describe("PUBNET_CONNECTION", () => {
+  const value = connection({ u: "https://pubnet.test/api/ingest", i: "ins_abc", t: "pnsite_testtoken123456", k: "MCowBQYDK2VwAyEAkey" });
+
+  it("unpacks the settings, and ignores anything malformed", () => {
+    expect(connectionVars(value)).toEqual({
+      PUBNET_INGEST_URL: "https://pubnet.test/api/ingest",
+      PUBNET_INSTALL_ID: "ins_abc",
+      PUBNET_INGEST_TOKEN: "pnsite_testtoken123456",
+      PUBNET_CONFIG_PUBLIC_KEY: "MCowBQYDK2VwAyEAkey",
+    });
+    expect(connectionVars(`  ${value}\n`).PUBNET_INSTALL_ID).toBe("ins_abc");
+    for (const bad of [undefined, "", "pnsite_testtoken123456", "pubnet1_!!", "pubnet1_e30", connection({ u: "ftp://x", i: "ins_abc", t: "t" }), connection({ u: "https://x", i: "abc", t: "t" })]) {
+      expect(connectionVars(bad)).toEqual({});
+    }
+  });
+
+  it("is all the Worker needs: it verifies and reports with the token inside", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      calls.push({ url, init });
+      return url.startsWith("https://pubnet.test/") ? new Response("{}", { status: 404 }) : htmlOrigin();
+    }));
+    const only: Env = { PUBNET_CONNECTION: value };
+    const verify = await worker.fetch(new Request(`https://news.example.com${VERIFY_PATH}`), only, ctx().ctx);
+    expect(await verify.text()).toBe("pubnet-install=ins_abc\n");
+    const { ctx: c, waits } = ctx();
+    await worker.fetch(new Request("https://news.example.com/a", { headers: { "user-agent": GPTBOT } }), only, c);
+    await Promise.all(waits);
+    const ingest = calls.find((x) => x.url === "https://pubnet.test/api/ingest")!;
+    expect((ingest.init?.headers as Record<string, string>).authorization).toBe("Bearer pnsite_testtoken123456");
+  });
+
+  it("wins over the separate variables, which keep working on their own", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const both: Env = { ...ENV, PUBNET_INSTALL_ID: "ins_old", PUBNET_CONNECTION: value };
+    const res = await worker.fetch(new Request(`https://news.example.com${VERIFY_PATH}`), both, ctx().ctx);
+    expect(await res.text()).toBe("pubnet-install=ins_abc\n");
+    const broken: Env = { ...ENV, PUBNET_INSTALL_ID: "ins_old", PUBNET_CONNECTION: "pubnet1_broken" };
+    const legacy = await worker.fetch(new Request(`https://news.example.com${VERIFY_PATH}`), broken, ctx().ctx);
+    expect(await legacy.text()).toBe("pubnet-install=ins_old\n");
   });
 });
 

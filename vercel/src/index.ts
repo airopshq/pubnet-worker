@@ -7,10 +7,13 @@
 import { classifyPlatform } from "./classify";
 import { getConfig, ruleFor, type EdgeRule } from "./config";
 import { applyRule } from "./transform";
+import { connectionVars } from "./connection";
 
 export { resetConfigCache } from "./config";
 
 export interface PubnetEnv {
+  /** Secret: the one value from PubNet Setup that carries all of the settings below (see connection.ts). */
+  PUBNET_CONNECTION?: string;
   /** e.g. https://pubnet.example/api/ingest */
   PUBNET_INGEST_URL?: string;
   /** Secret: the pnsite_ token from PubNet Setup. */
@@ -43,15 +46,21 @@ export interface PubnetOptions {
   fetch?: typeof fetch;
 }
 
+/** Expands PUBNET_CONNECTION into the separate settings; its values win over any set separately. */
+export function resolveEnv(env: PubnetEnv): PubnetEnv {
+  return { ...env, ...connectionVars(env.PUBNET_CONNECTION) };
+}
+
 function readEnv(): PubnetEnv {
   const e: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {};
-  return {
+  return resolveEnv({
+    PUBNET_CONNECTION: e.PUBNET_CONNECTION,
     PUBNET_INGEST_URL: e.PUBNET_INGEST_URL,
     PUBNET_INGEST_TOKEN: e.PUBNET_INGEST_TOKEN,
     PUBNET_INSTALL_ID: e.PUBNET_INSTALL_ID,
     PUBNET_CONFIG_PUBLIC_KEY: e.PUBNET_CONFIG_PUBLIC_KEY,
     PUBNET_PASS_SECRET: e.PUBNET_PASS_SECRET,
-  };
+  });
 }
 
 function passSecret(env: PubnetEnv): string | null {
@@ -75,7 +84,7 @@ async function sameSecret(a: string, b: string): Promise<boolean> {
  * to skip their own analytics for that fetch, so a ruled page view is never counted twice.
  */
 export async function isPubnetPass(request: Request, env: PubnetEnv = readEnv()): Promise<boolean> {
-  const secret = passSecret(env);
+  const secret = passSecret(resolveEnv(env));
   const given = request.headers.get(PASS_HEADER);
   if (!secret || !given) return false;
   return sameSecret(given, secret);
@@ -144,7 +153,7 @@ export function withPubnet<Req extends Request = Request, Ctx = WaitUntil | unde
     let env: PubnetEnv;
     let url: URL;
     try {
-      env = options.env ?? readEnv();
+      env = options.env ? resolveEnv(options.env) : readEnv();
       url = new URL(request.url);
       if (await isPubnetPass(request, env)) return own();
       if (url.pathname === VERIFY_PATH && env.PUBNET_INSTALL_ID) {

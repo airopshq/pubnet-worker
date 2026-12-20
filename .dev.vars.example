@@ -1,12 +1,6 @@
 # The Deploy to Cloudflare setup page asks for every value in this file and stores each one as a
-# Worker secret, so later deploys from your repository keep them. Every value comes from PubNet Setup.
+# Worker secret, so later deploys from your repository keep them.
 # For local runs, copy this file to .dev.vars (git-ignored) and fill it in.
 
-# https://<PubNet host>/api/ingest
-PUBNET_INGEST_URL=
-# Connection token, shown once.
-PUBNET_INGEST_TOKEN=
-# Install ID, ins_…
-PUBNET_INSTALL_ID=
-# PubNet's Ed25519 public key. Not secret.
-PUBNET_CONFIG_PUBLIC_KEY=
+# Your connection value from PubNet Setup (pubnet1_…). Secret, shown once. It holds every setting.
+PUBNET_CONNECTION=

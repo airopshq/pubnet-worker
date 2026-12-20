@@ -1,12 +1,14 @@
 import { getConfig, ruleFor } from "./config";
 import { VERIFY_PATH, buildEvidenceRecord, buildRecord, isSandbox, send, type EdgeRecord, type Env } from "./record";
 import { applyRule } from "./transform";
+import { connectionVars } from "./connection";
 
 /** The entry module may only export handlers; helpers live in other modules. */
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
     // Any exception below forwards the request to the origin untouched.
     ctx.passThroughOnException();
+    const env: Env = { ...rawEnv, ...connectionVars(rawEnv.PUBNET_CONNECTION) };
 
     const url = new URL(request.url);
     if (url.pathname === VERIFY_PATH && env.PUBNET_INSTALL_ID) {
