@@ -27,17 +27,8 @@
   },
   "cloudflare": {
     "bindings": {
-      "PUBNET_INGEST_URL": {
-        "description": "From PubNet Setup: https://<PubNet host>/api/ingest"
-      },
-      "PUBNET_INGEST_TOKEN": {
-        "description": "Secret. The connection token from PubNet Setup, shown once."
-      },
-      "PUBNET_INSTALL_ID": {
-        "description": "From PubNet Setup: your install ID (ins_…)."
-      },
-      "PUBNET_CONFIG_PUBLIC_KEY": {
-        "description": "From PubNet Setup: PubNet's Ed25519 public key. Not secret. Without it the Worker is analytics-only."
+      "PUBNET_CONNECTION": {
+        "description": "Secret. Your connection value from PubNet Setup (pubnet1_…), shown once. It holds every setting the Worker needs."
       }
     }
   }

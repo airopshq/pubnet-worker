@@ -194,9 +194,36 @@ describe("install binding", () => {
   });
 });
 
+describe("PUBNET_CONNECTION", () => {
+  const connection = (data: Record<string, unknown>) => `pubnet1_${Buffer.from(JSON.stringify(data)).toString("base64url")}`;
+  const only = (): PubnetEnv => ({
+    PUBNET_CONNECTION: connection({ u: ENV.PUBNET_INGEST_URL, i: "ins_abc", t: ENV.PUBNET_INGEST_TOKEN, k: ENV.PUBNET_CONFIG_PUBLIC_KEY, p: PASS }),
+  });
+
+  it("is the only variable a site needs: verification, evidence and the pass secret all work", async () => {
+    const f = await fake();
+    const mw = withPubnet(() => next(), { env: only(), fetch: f.fetch });
+    expect(await ((await mw(req(VERIFY_PATH), ctx())) as Response).text()).toBe("pubnet-install=ins_abc\n");
+    const c = ctx();
+    expect(await ((await mw(req("/guide/"), c)) as Response).text()).toContain(UNIT);
+    await Promise.all(c.pending);
+    const config = f.calls.find((x) => x.url.endsWith("/api/edge/config"))!;
+    expect((config.init?.headers as Record<string, string>).authorization).toBe(`Bearer ${ENV.PUBNET_INGEST_TOKEN}`);
+    expect(await isPubnetPass(req("/guide/", { headers: { [PASS_HEADER]: PASS } }), only())).toBe(true);
+  });
+
+  it("wins over separate variables; without it, or when it's malformed, they keep working", async () => {
+    const f = await fake();
+    const both = withPubnet(undefined, { env: { ...ENV, PUBNET_INSTALL_ID: "ins_old", ...only() }, fetch: f.fetch });
+    expect(await ((await both(req(VERIFY_PATH), ctx())) as Response).text()).toBe("pubnet-install=ins_abc\n");
+    const legacy = withPubnet(undefined, { env: { ...ENV, PUBNET_INSTALL_ID: "ins_old", PUBNET_CONNECTION: "pubnet1_x" }, fetch: f.fetch });
+    expect(await ((await legacy(req(VERIFY_PATH), ctx())) as Response).text()).toBe("pubnet-install=ins_old\n");
+  });
+});
+
 describe("shared code", () => {
-  it("transform.ts and classify.ts are byte-identical to the Worker's", () => {
-    for (const file of ["transform.ts", "classify.ts"]) {
+  it("transform.ts, classify.ts and connection.ts are byte-identical to the Worker's", () => {
+    for (const file of ["transform.ts", "classify.ts", "connection.ts"]) {
       const here = readFileSync(path.resolve(__dirname, "../src", file), "utf8");
       const edge = readFileSync(path.resolve(__dirname, "../../src", file), "utf8");
       expect(here, file).toBe(edge);

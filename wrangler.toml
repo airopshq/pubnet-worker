@@ -7,17 +7,14 @@ compatibility_date = "2026-12-01"
 workers_dev = false
 preview_urls = false
 
-# The four PubNet values are listed in .dev.vars.example, so the Deploy to Cloudflare setup page
-# asks for them and stores them as secrets. Don't add them here as empty vars: a var in this file
-# replaces the stored value on every deploy.
+# PUBNET_CONNECTION, the one value from PubNet Setup, is listed in .dev.vars.example, so the Deploy
+# to Cloudflare setup page asks for it and stores it as a secret. Don't add it here: a var in this
+# file replaces the stored value on every deploy.
 #
-# Deploying with Wrangler instead? Store each value with `npx wrangler@4 secret put <NAME>`, or set
-# the three that aren't secret here:
-# [vars]
-# PUBNET_INGEST_URL = "https://<PubNet host>/api/ingest"
-# PUBNET_INSTALL_ID = "ins_…"
-# PUBNET_CONFIG_PUBLIC_KEY = "<from PubNet Setup>"
-# The token is always a secret:  npx wrangler@4 secret put PUBNET_INGEST_TOKEN
+# Deploying with Wrangler instead?  npx wrangler@4 secret put PUBNET_CONNECTION
+#
+# Installs from before PubNet had one connection value keep working with PUBNET_INGEST_URL,
+# PUBNET_INSTALL_ID, PUBNET_CONFIG_PUBLIC_KEY and the PUBNET_INGEST_TOKEN secret.
 
 # One route per hostname, on the zone that holds it:
 # routes = [

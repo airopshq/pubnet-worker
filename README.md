@@ -10,12 +10,12 @@ Site served by Vercel? Use `withPubnet()` in [`vercel/`](vercel) instead. See [S
 
 For each request on its routes, the Worker:
 
-1. Serves `/.well-known/pubnet-verify.txt` (`pubnet-install=<PUBNET_INSTALL_ID>`) so PubNet can verify the hostname.
+1. Serves `/.well-known/pubnet-verify.txt` (`pubnet-install=<your install ID>`) so PubNet can verify the hostname.
 2. Fetches the page from your origin and returns it with your origin's status and headers, including `Last-Modified`. It never changes `dateModified` or links.
 3. Reports one NDJSON record to PubNet after the response is sent (`ctx.waitUntil`):
    - **AI agents and bots:** every request, with user agent, status, bytes, whether it asked for `text/markdown`, and Cloudflare's verified-bot flag where present.
    - **People:** HTML page views only, with no user agent, IP, cookies or query string (except `utm_source`). The referrer is cut to its origin.
-4. **Evidence units**, only when `PUBNET_CONFIG_PUBLIC_KEY` is set: on a URL with a placement rule you approved in PubNet, inserts one sponsored evidence unit at the rule's anchor. Every other URL streams through unbuffered.
+4. **Evidence units**, only when PubNet's public key is configured (it's inside your connection value): on a URL with a placement rule you approved in PubNet, inserts one sponsored evidence unit at the rule's anchor. Every other URL streams through unbuffered.
 
 The user agent is recorded, never used to choose content. Agents and people get the same page.
 
@@ -25,7 +25,7 @@ If PubNet or the Worker has a problem, your site keeps serving your origin's pag
 
 - `passThroughOnException()` forwards the request to your origin on any error.
 - Reporting runs after the response with a 3-second timeout. Failed reports are dropped.
-- With a var missing, the Worker passes every request through. Without `PUBNET_CONFIG_PUBLIC_KEY` it is analytics-only and never changes a page.
+- With no valid connection value (or a separate var missing), the Worker passes every request through. Without PubNet's public key it is analytics-only and never changes a page.
 - The evidence config is fetched with a 1.5-second timeout and must carry a valid Ed25519 signature from PubNet. An unsigned, tampered, expired or switched-off config means nothing is inserted.
 - If PubNet is unreachable, a verified config is reused for at most 60 seconds. After that, pages are served untouched.
 - If a rule's anchor doesn't match exactly one element on the page, the page is served untouched.
@@ -36,21 +36,24 @@ Every evidence unit shows a **Sponsored** label, collapsed or open. PubNet rende
 
 ## Configuration
 
-Get every value from **Setup** in PubNet. The Deploy to Cloudflare setup page asks for all four, from `.dev.vars.example`, and stores them as Worker secrets, so later deploys from your repository keep them.
+The Worker needs one value: **`PUBNET_CONNECTION`**, from **Setup** in PubNet. It starts with `pubnet1_` and holds your ingest URL, install ID, connection token and PubNet's public key. Treat it as a secret: Setup shows it once, and you can revoke it there. The Deploy to Cloudflare setup page asks for it, from `.dev.vars.example`, and stores it as a Worker secret, so later deploys from your repository keep it.
+
+Installed before PubNet had one connection value? The separate variables keep working, and you don't need to change anything. When `PUBNET_CONNECTION` is set, its values win.
 
 | Name | Sensitive | Value |
 | --- | --- | --- |
-| `PUBNET_INGEST_URL` | No | `https://<PubNet host>/api/ingest` |
-| `PUBNET_INGEST_TOKEN` | **Yes** | Your connection token. Setup shows it once. Never put it in `wrangler.toml` or commit it. |
-| `PUBNET_INSTALL_ID` | No | Your install ID, `ins_…` |
-| `PUBNET_CONFIG_PUBLIC_KEY` | No | PubNet's Ed25519 public key (base64 SPKI). Without it the Worker is analytics-only and never changes a page. |
+| `PUBNET_CONNECTION` | **Yes** | Your connection value, `pubnet1_…`. Never put it in `wrangler.toml` or commit it. |
+| `PUBNET_INGEST_URL` | No | Older installs: `https://<PubNet host>/api/ingest` |
+| `PUBNET_INGEST_TOKEN` | **Yes** | Older installs: your connection token. |
+| `PUBNET_INSTALL_ID` | No | Older installs: your install ID, `ins_…` |
+| `PUBNET_CONFIG_PUBLIC_KEY` | No | Older installs: PubNet's Ed25519 public key (base64 SPKI). Without it the Worker is analytics-only. |
 
 ## Deploy
 
 ### With the button
 
-1. In PubNet **Setup**, create a connection token. Keep the token, install ID, ingest URL and public key at hand.
-2. Select **Deploy to Cloudflare** above. Cloudflare copies this repository to your GitHub or GitLab account, asks for the four values, and deploys the Worker.
+1. In PubNet **Setup**, create your connection value and copy it.
+2. Select **Deploy to Cloudflare** above. Cloudflare copies this repository to your GitHub or GitLab account, asks for `PUBNET_CONNECTION`, and deploys the Worker.
 3. Add a route for each hostname (see below). The Worker serves nothing until it has a route, because `workers.dev` is off.
 
 ### With Wrangler
@@ -59,9 +62,8 @@ Get every value from **Setup** in PubNet. The Deploy to Cloudflare setup page as
 git clone https://github.com/airopshq/pubnet-worker.git
 cd pubnet-worker
 pnpm install
-# Uncomment [vars] in wrangler.toml and set PUBNET_INGEST_URL, PUBNET_INSTALL_ID and
-# PUBNET_CONFIG_PUBLIC_KEY (or store each with `npx wrangler@4 secret put`), then add routes.
-npx wrangler@4 secret put PUBNET_INGEST_TOKEN
+npx wrangler@4 secret put PUBNET_CONNECTION
+# add your routes to wrangler.toml (see below)
 pnpm run deploy
 ```
 
@@ -89,11 +91,11 @@ curl https://news.example.com/.well-known/pubnet-verify.txt
 # pubnet-install=ins_…
 ```
 
-and run **Check verification** for it in PubNet **Setup**.
+and run **Check my install** for it in PubNet **Setup**. If a route is missing, the check names the exact route to add.
 
 ## Sites on Vercel
 
-A site served by Vercel can't run the Worker. It connects with two pieces that use the same connection token:
+A site served by Vercel can't run the Worker. It connects with two pieces that use the same connection value from Setup:
 
 - **Agent analytics:** a Vercel log drain sends request logs to PubNet. It needs no code in your site, and a Vercel Pro or Enterprise team.
 - **Verification and evidence:** `withPubnet()` from `vercel/src`, wrapped around your middleware. It inserts units with the Worker's `transform.ts`, so they carry the same Sponsored label.
@@ -104,8 +106,10 @@ In your Vercel team, open **Settings** → **Drains** → **Add drain** → **Lo
 
 - **Projects:** the site's project. **Environments:** Production. **Sources:** Static, Functions, Edge, External.
 - **Endpoint:** `https://<PubNet host>/api/ingest/vercel`, format **JSON**.
-- **Custom header:** `Authorization: Bearer <connection token>`.
-- **Signing secret:** the same connection token.
+- **Custom header:** `Authorization: Bearer <connection value>`.
+- **Signing secret:** the same connection value.
+
+Installed before PubNet had one connection value? Your drain with the connection token keeps working.
 
 PubNet keeps what it keeps from the Worker: path, status, user agent and referrer host for agents; per-path daily page views and AI-answer referrals for people. The drain sends visitor IPs, and PubNet drops them.
 
@@ -129,7 +133,7 @@ export const config = { matcher: [/* keep your matcher */] };
 
 Vercel Routing Middleware (any framework): `export default withPubnet();` in `middleware.ts`.
 
-If your middleware records its own analytics, skip the wrapper's own page fetch with `isPubnetPass(req)`, so a ruled page view isn't counted twice. It checks `PUBNET_PASS_SECRET`, so a visitor can't send the header to hide from your analytics:
+If your middleware records its own analytics, skip the wrapper's own page fetch with `isPubnetPass(req)`, so a ruled page view isn't counted twice. It checks a pass secret that only your project knows (inside your connection value), so a visitor can't send the header to hide from your analytics:
 
 ```ts
 import { isPubnetPass, withPubnet } from "@/lib/pubnet";
@@ -143,24 +147,30 @@ async function route(req: NextRequest, event?: NextFetchEvent) {
 export const proxy = withPubnet(route);
 ```
 
-### 3. Set the environment variables
+### 3. Set the environment variable
 
-Set these on the Vercel project for Production, then redeploy and run **Check verification** in PubNet **Setup**.
+Set one variable on the Vercel project for Production, then redeploy and run **Check my install** in PubNet **Setup**.
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `PUBNET_CONNECTION` | **Sensitive** | Your connection value from Setup, `pubnet1_…`. It also carries the pass secret the wrapper uses for its own page fetch. |
+
+Installed before PubNet had one connection value? These keep working, and `PUBNET_CONNECTION` wins when both are set:
 
 | Name | Type | Value |
 | --- | --- | --- |
 | `PUBNET_INGEST_URL` | Variable | `https://<PubNet host>/api/ingest` |
-| `PUBNET_INGEST_TOKEN` | **Sensitive** | Your connection token from Setup. |
+| `PUBNET_INGEST_TOKEN` | **Sensitive** | Your connection token. |
 | `PUBNET_INSTALL_ID` | Variable | Your install ID, `ins_…` |
-| `PUBNET_CONFIG_PUBLIC_KEY` | Variable | PubNet's Ed25519 public key from Setup. Without it the wrapper inserts no evidence. |
-| `PUBNET_PASS_SECRET` | **Sensitive** | A random value of at least 16 characters, for example from `openssl rand -hex 32`. Only your project uses it; PubNet never sees it. Without it the wrapper inserts no evidence. |
+| `PUBNET_CONFIG_PUBLIC_KEY` | Variable | PubNet's Ed25519 public key. Without it the wrapper inserts no evidence. |
+| `PUBNET_PASS_SECRET` | **Sensitive** | A random value of at least 16 characters, for example from `openssl rand -hex 32`. Without it the wrapper inserts no evidence. |
 
 ### What the wrapper does
 
 - **URLs without a live rule** (almost every request) get your middleware's own result. The only cost is an in-memory config lookup, refreshed once a minute per instance.
-- **A ruled URL** that your middleware lets through to the page: the wrapper fetches the page again with `x-pubnet-pass: <PUBNET_PASS_SECRET>` and passes that fetch straight through. It compares the header to the secret in constant time, so a guessed value is an ordinary request. If the page is 200 HTML, it inserts the unit and reports the outcome to PubNet. The extra fetch is usually an edge-cache hit, roughly 20–80 ms.
+- **A ruled URL** that your middleware lets through to the page: the wrapper fetches the page again with `x-pubnet-pass: <pass secret>` and passes that fetch straight through. It compares the header to the secret in constant time, so a guessed value is an ordinary request. If the page is 200 HTML, it inserts the unit and reports the outcome to PubNet. The extra fetch is usually an edge-cache hit, roughly 20–80 ms.
 - **Redirects, rewrites, non-GET requests and responses your middleware built** are left untouched.
-- **Fails open:** missing vars, an unreachable or unsigned config, a config signed for a different install than `PUBNET_INSTALL_ID`, the kill switch, a page error or 2.5-second timeout, non-HTML, or any exception all return your site's own response.
+- **Fails open:** a missing or malformed connection value, an unreachable or unsigned config, a config signed for a different install, the kill switch, a page error or 2.5-second timeout, non-HTML, or any exception all return your site's own response.
 
 ## Develop
 
@@ -168,11 +178,10 @@ Set these on the Vercel project for Production, then redeploy and run **Check ve
 pnpm install
 pnpm check:all
 (cd vercel && pnpm install && pnpm check:all)
-npx wrangler@4 dev --local-upstream example.com \
-  --var PUBNET_INGEST_URL:http://localhost:3000/api/ingest --var PUBNET_INSTALL_ID:ins_xxx
+npx wrangler@4 dev --local-upstream example.com
 ```
 
-For local runs, copy `.dev.vars.example` to `.dev.vars` (git-ignored) and set the token there; the `--var` flags above set the rest.
+For local runs, copy `.dev.vars.example` to `.dev.vars` (git-ignored) and set `PUBNET_CONNECTION` there.
 
 Records use the AirOps Cloudflare Worker feed shape (`request_start_time`, `request_end_time`, `status_code`, `response_bytes`, `method`, `url`, `user_agent`, `referer`) plus `kind`, `verified_bot` and `accept_markdown`.
 
